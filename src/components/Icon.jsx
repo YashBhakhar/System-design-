@@ -90,7 +90,13 @@ const PATHS = {
       <polygon points="22 2 15 22 11 13 2 9 22 2" />
     </>
   ),
-  stop: <rect x="6" y="6" width="12" height="12" rx="2" />
+  stop: <rect x="6" y="6" width="12" height="12" rx="2" />,
+  link: (
+    <>
+      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+    </>
+  )
 };
 
 export default function Icon({ name, className = "" }) {
