@@ -17,7 +17,8 @@ export const CONCERNS = [
     blurb: "Keeping data right when many machines share it.",
     icon: "check",
     color: "#0891b2"
-  }
+  },
+  { id: "case-studies", name: "Case studies", blurb: "Putting the concepts together, one real system at a time.", icon: "link", color: "#0f766e" }
 ];
 
 // What kind of thing a concept is. `lane` = its column inside a Browse concern.

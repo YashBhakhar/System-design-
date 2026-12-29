@@ -71,8 +71,11 @@ Everything else works without this. The AI keys live in a small [Cloudflare Work
 | --- | --- | --- |
 | Scalability | 33 | [CS75 Scalability lecture](https://www.youtube.com/watch?v=-W9F__D3oY4), [Scalability for Dummies](https://web.archive.org/web/20221030091841/http://www.lecloud.net/tagged/scalability/chrono) |
 | Performance vs scalability | 5 | [A Word on Scalability](https://www.allthingsdistributed.com/2006/03/a_word_on_scalability.html) (Werner Vogels), [Scalability, Availability & Stability Patterns](https://www.slideshare.net/slideshow/scalability-availability-stability-patterns/4062682) (Jonas Bonér) |
-
-Coming next: correctness & consistency (CAP theorem, ACID, consistency models).
+| Latency vs throughput | 3 | System Design Primer |
+| Availability vs consistency | 6 | System Design Primer |
+| Consistency patterns | 3 | System Design Primer |
+| Availability patterns | 5 | System Design Primer |
+| Case studies | 1 | Revision notes: URL Shortener |
 
 ## Contributing
 

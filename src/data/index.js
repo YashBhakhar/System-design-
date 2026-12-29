@@ -8,6 +8,7 @@ import latencyVsThroughput from "./topics/latency-vs-throughput.js";
 import availabilityVsConsistency from "./topics/availability-vs-consistency.js";
 import consistencyPatterns from "./topics/consistency-patterns.js";
 import availabilityPatterns from "./topics/availability-patterns.js";
+import caseStudies from "./topics/case-studies.js";
 import { CONCERNS, KINDS, LANES, LEVELS } from "./concerns.js";
 
 const TOPICS = [
@@ -16,7 +17,8 @@ const TOPICS = [
   latencyVsThroughput,
   availabilityVsConsistency,
   consistencyPatterns,
-  availabilityPatterns
+  availabilityPatterns,
+  caseStudies
 ];
 
 export { CONCERNS, KINDS, LANES, LEVELS };
