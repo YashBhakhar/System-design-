@@ -6,6 +6,7 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 
 ### Added
 
+- Case study: **Rate Limiter** — requirements, capacity estimation, the five algorithms, Redis Lua atomicity, fail open vs fail closed, hot keys and monitoring on one revision page.
 - Topic: **Case studies**, starting with **URL Shortener** — requirements, capacity estimation, API, short-code generation, caching, scaling and failure handling on one revision page. New "Case studies" card in Browse.
 
 - **Ask AI** mode: ask your own system design question. Answers are marked **From Concept Map**, **Concept Map + AI** or **AI-generated**, link to the concepts they used, and come in Quick, Normal or Deep. Chats are saved in the browser. A Cloudflare Worker (`worker/`) holds the AI keys and tries free Groq models first, then Google Gemini.

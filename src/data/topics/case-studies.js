@@ -52,6 +52,52 @@ const nodes = [
       link("MDN: 302 Found", "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/302"),
       link("System Design Primer", "https://github.com/donnemartin/system-design-primer")
     ]
+  }  ,
+  {
+    id: "rate-limiter",
+    title: "Rate Limiter",
+    aliases: ["rate limiting", "429", "too many requests", "token bucket", "leaky bucket", "sliding window", "fixed window", "throttling"],
+    level: 2,
+    concern: "case-studies",
+    kind: "technique",
+    prereqs: ["load-balancer", "cache"],
+    short: "Count how many requests each user makes, and reject the ones over the limit with HTTP 429. Protects the system from overload and abuse.",
+    what: [
+      "A **rate limiter** puts a cap on how many requests one user, API key or IP address may make in a time window — for example, 100 requests per minute. Requests inside the limit go through. Requests over it are rejected with **HTTP 429 Too Many Requests**, ideally with a `Retry-After` header saying when to try again.",
+      "The hard part is doing this **fast, on every request, across many servers**, without two servers both letting the same last slot through. That is why the counting state lives in Redis and each check is one atomic operation."
+    ],
+    example:
+      "A popular tea stall gives each regular a card with 10 stamps a day. Every cup gets a stamp; when the card is full, no more tea until tomorrow, however much you ask. If the stall opens three counters, they must share one stamp book, or a regular could get 10 cups at each counter. That shared stamp book is Redis, and stamping the card and checking the count must happen as one step, or two counters could both serve the eleventh cup.",
+    why: "Without a limiter, one buggy client, one scraper or one attacker can take the whole system down for everyone else. A limiter turns overload into a clean, honest 429 for the caller who caused it, and it is also how free and paid API tiers are enforced.",
+    details: [
+      "**Requirements:** limit requests by configurable rules, per API endpoint. Identify callers by **userId** for logged-in users, **apiKey** for integrations, and **IP address** for anonymous users — but only trust an IP from headers your own load balancer sets, or callers can spoof it. Admins configure limit, time window, algorithm and target endpoints, and rules must update **without deploying code**. Over the limit: HTTP 429.",
+      "**Non-functional:** low latency (the check sits in front of every request), high availability, horizontal scaling, consistent enforcement across instances, high request volume, and no bypassing the limit with concurrent requests. Note the tension: perfect consistency and perfect availability fight each other, so each endpoint picks its side when the limiter itself fails — see fail open vs fail closed below.",
+      "**Capacity:** 1 million daily users at 100 requests each is **100M requests/day**, about **1,158 requests/sec** average and roughly **3,474/sec** at 3x peak. Design for a high-load case of **50,000 requests/sec**: Redis must hold the runtime state and run the atomic checks at that rate.",
+      "**Algorithms:** **Fixed window counter** — one counter per interval; simple and memory-light, but a boundary burst can allow nearly **twice** the limit in a short period (100 at 11:59:59 plus 100 at 12:00:01). **Sliding window log** — store every request timestamp; accurate but memory-intensive. **Sliding window counter** — weight the previous and current window counts; efficient and close, but approximate. **Token bucket** — a bucket of up to, say, 100 tokens refilling at 10/sec; each request spends one token, so bursts are allowed while the average rate is capped. **Leaky bucket** — requests queue and drain at a fixed rate, smoothing traffic completely. Choose by behaviour: token bucket when bursts are fine, sliding window counter when a rolling limit matters, leaky bucket when processing must be steady. For a payment API, sliding window counter was preferred because sudden bursts were undesirable.",
+      "**API:** admin endpoints `POST /api/v1/rate-limits`, `GET /api/v1/rate-limits/{id}`, `PUT /api/v1/rate-limits/{id}`, `DELETE /api/v1/rate-limits/{id}`, plus an optional status lookup per identifier. A rule names method, path, identifier type, algorithm, limit and window. Rejections return **429** with `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `Retry-After` headers.",
+      "**Storage:** MongoDB stores the **configuration** — stable rules with endpoint, identifier type, algorithm, capacity/refill or limit/window, enabled flag and a **version**. Redis stores the **runtime state** — counters or bucket state like `{ tokens: 45, lastRefillTimestamp: ... }` under a key like `rate_limit:rule_123:user:123`, so every rule and every user has separate state. Expire inactive state with a TTL, and make every check atomic.",
+      "**Architecture:** Client → Load Balancer → Rate Limiter Service → Redis Cluster → Application Servers → Database. The limiter is its own independently scalable service and every instance shares the same Redis state. Cache configurations locally so MongoDB is not read per request; when an admin updates a rule, publish a `RATE_LIMIT_CONFIG_UPDATED` event so instances invalidate their local copies, keep per-rule versions, and reconcile versions periodically to catch missed events. Brief version differences mean briefly inconsistent enforcement — acceptable, but know it happens.",
+      "**Atomicity:** two servers can read the same remaining count and both accept a request when only one slot is left. Fix it with a **Redis Lua script** that runs as one atomic step: read state, refill or compute the window, check the limit, consume a token or record the request, update state and expiry. One script also means one network round trip instead of several.",
+      "**Scaling Redis:** Redis Cluster shards keys across nodes with replicas for failover; keep each bucket's whole state in one logical key so the Lua script stays atomic. Monitor command volume, latency and hot keys. Batch only when measurements justify the complexity.",
+      "**Failures:** **Fail open** allows requests when the limiter is down — better availability, excess traffic gets through. **Fail closed** rejects them — better protection, legitimate users get blocked. Choose per endpoint: public browsing can fail open; payments and authentication should fail closed. If Redis itself fails, fall back to temporary in-memory limiting per instance: protection degrades, users may exceed the limit across instances, and on recovery Redis becomes authoritative again — do not blindly merge conflicting local counters. Redis replication is asynchronous, so a failover can lose recent counter writes and briefly allow excess requests.",
+      "**Hot keys and monitoring:** one key taking unusual traffic — `rate_limit:rule_123:user:456` — means investigate first: bots, a shared API key, or a genuine spike. Tighten limits or block credentials only when abuse is confirmed; not every hot key is malicious. Monitor allowed vs rejected (429) counts, limiter p95/p99 latency, Redis CPU, memory, command throughput and connection errors, configuration version mismatches, fail-open/fail-closed counts, and false accepts/rejects.",
+      "**Trade-offs to say out loud:** centralised limiter = consistent enforcement vs an extra network hop. Redis = fast shared state vs an infrastructure dependency. Local config cache = low latency vs stale rules. Sliding window counter = efficient vs approximate. Token bucket = bursts vs sudden load. Fail open = availability vs protection; fail closed = the reverse."
+    ],
+    pros: [
+      "One abusive or buggy caller gets 429s instead of taking the system down for everyone",
+      "Rules change without a deploy, and different endpoints and callers get different limits",
+      "Redis Lua scripts make the check atomic and fast, so concurrency cannot bypass the limit"
+    ],
+    cons: [
+      "Every request pays an extra hop and a Redis operation, so the limiter itself must scale",
+      "When Redis or the limiter fails, you must choose between letting excess traffic through and blocking good users",
+      "Approximate algorithms and async replication mean the limit is enforced closely, not perfectly"
+    ],
+    remember: "Shared state in Redis, one atomic Lua check per request, 429 over the limit. Fail open for browsing, fail closed for payments.",
+    sources: [
+      link("MDN: 429 Too Many Requests", "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429"),
+      link("System Design Primer", "https://github.com/donnemartin/system-design-primer")
+    ]
   }
 ];
 
@@ -64,7 +110,11 @@ const edges = [
   { from: "url-shortener", to: "load-balancer", label: "sits behind a" },
   { from: "url-shortener", to: "message-queue", label: "sends analytics through a" },
   { from: "url-shortener", to: "database", label: "stores links in a" },
-  { from: "url-shortener", to: "eventual-consistency", label: "accepts stale reads with" }
+  { from: "url-shortener", to: "eventual-consistency", label: "accepts stale reads with" },
+  { from: "rate-limiter", to: "load-balancer", label: "sits behind a" },
+  { from: "rate-limiter", to: "cache", label: "keeps its counters in a" },
+  { from: "rate-limiter", to: "database", label: "stores its rules in a" },
+  { from: "rate-limiter", to: "url-shortener", label: "protects systems like the" }
 ];
 
 export default { nodes, edges, confusions };

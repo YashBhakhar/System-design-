@@ -75,7 +75,7 @@ Everything else works without this. The AI keys live in a small [Cloudflare Work
 | Availability vs consistency | 6 | System Design Primer |
 | Consistency patterns | 3 | System Design Primer |
 | Availability patterns | 5 | System Design Primer |
-| Case studies | 1 | Revision notes: URL Shortener |
+| Case studies | 2 | Revision notes: URL Shortener, Rate Limiter |
 
 ## Contributing
 
